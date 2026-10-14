@@ -350,3 +350,44 @@ Następnie zainstaluj najnowszą wersję aplikacji i przetestuj poniższe kroki:
 
 **Do backlogu (nie blokuje):** `total_users_reported` rośnie o 1 przy *każdym* raporcie, a nie raz na użytkownika — nazwa sugeruje liczbę użytkowników, a liczy sesje. Do decyzji przed publikacją, czy to poprawić, czy przemianować.
 - ✔ **14.10.2026:** Maciek uruchomił `20261015_01_rpc.sql` w SQL Editorze → `Success. No rows returned`. Następnie: instalacja aplikacji + checklista ręczna.
+
+---
+
+## 🔍 Runda 4 — Wyniki checklisty Maćka + review nadzorcy (14.10.2026)
+
+### Wyniki testu ręcznego (Krok 1 SQL wdrożony, nowa aplikacja na telefonie)
+| # | Krok | Wynik | Uwagi Maćka |
+|---|---|---|---|
+| 1 | Logowanie e-mail | 🟡 | Kody OTP nie przychodzą — działa tylko magic link. Logowanie OK. |
+| 2 | Pierwszy nick | ✘ | Po założeniu konta z Ustawień pokazało „FlipIt User” i **aplikacja się zablokowała**. Po ponownym wejściu poprosiło o nick — zapisany, ale **od razu włączył się 30-dniowy cooldown**. |
+| 3 | Publikacja | 🟡 | Opublikowana, kod 8-znakowy OK, **brak podpisu autora**. |
+| 4 | Zdjęcie z giełdy | ✔ | |
+| 5 | Usunięcie z giełdy | ✔ | |
+| 6 | Zmiana nicku | ✘ | Nie da się przetestować — cooldown z kroku 2. Autor nadal niewidoczny. |
+| 7 | Wylogowanie A/B | ✔ | |
+| 8 | Usunięcie konta | ⏸ | Niewykonane — przy ponownym logowaniu: **„email rate limit exceeded”**. |
+
+### Diagnoza nadzorcy i zadania
+
+| # | Problem i przyczyna (zweryfikowana w kodzie) | Waga |
+|---|---|---|
+| T1 | **Autor talii jest ustawiany przez klienta i nadpisywany:** (a) `PublishDeckSheet.swift:121` ma pole „Display name (optional)” — każdy może opublikować talię pod **dowolnym** nickiem (podszywanie); (b) `DeckDetailView.swift:694`, `EditDeckSheet.swift:468`, `DeckMarketView.swift:937` wysyłają przy aktualizacji `authorName: "Author"` → **każda aktualizacja talii nadpisuje autora na „Author”**; (c) `DeckMarketRowView.swift` w ogóle nie wyświetla autora (jest tylko w `CommunityDeckPreviewSheet`). **Naprawa:** `author_name` ustala **serwer** — w triggerach `BEFORE INSERT` i `BEFORE UPDATE` na `shared_decks` (dla ról `anon`/`authenticated`) ustaw `NEW.author_name := (SELECT username FROM profiles WHERE id = NEW.author_id)`; po stronie Swift usuń pole „Display name”, przestań wysyłać `authorName` w `MarketDeckUpload` (lub ignoruj), pokaż autora w wierszu listy (`by @nick`). Jednorazowo popraw istniejące wiersze: `UPDATE shared_decks d SET author_name = p.username FROM profiles p WHERE p.id = d.author_id;` | 🔴 |
+| T2 | **Pierwsze ustawienie nicku uruchamia cooldown:** kolumna `profiles.username_changed_at` ma `DEFAULT now()`, więc profil „urodzony” liczy się jak zmiana. Ten sam błąd jest w `20261015_04_profiles.sql` (`tr_fn_profiles_before_insert` ustawia `username_changed_at := now()`). **Naprawa:** `ALTER TABLE profiles ALTER COLUMN username_changed_at DROP DEFAULT;`, trigger INSERT ustawia `NULL`; jednorazowo `UPDATE profiles SET username_changed_at = NULL WHERE username_changed_at = created_at OR username_changed_at - created_at < interval '1 minute';` (profile, które nigdy nie zmieniały nicku — sprawdź warunek na danych zapytaniem SELECT przed UPDATE). | 🟠 |
+| T3 | **Zablokowana aplikacja po logowaniu z Ustawień:** hipoteza — `SettingsView` jest arkuszem z `.interactiveDismissDisabled(true)`; po powrocie z magic linka `HomeView` próbuje pokazać `UsernameSetupSheet` przez `showUsernameSetup`, ale SwiftUI nie pokaże drugiego arkusza z `HomeView`, gdy już otwarty jest arkusz Ustawień → użytkownik widzi „FlipIt User” bez możliwości ustawienia nicku. **Odtwórz** (Ustawienia → zaloguj magic linkiem → wróć do aplikacji), potwierdź przyczynę i zapewnij **jedno** miejsce prezentacji `UsernameSetupSheet`, które działa niezależnie od otwartych arkuszy (np. z poziomu arkusza, który jest aktualnie na wierzchu, albo `fullScreenCover` na korzeniu). Opisz w raporcie, co było przyczyną. | 🟠 |
+| T4 | **Kody OTP „wymagają płatnego planu” — to prawdopodobnie nieprawda.** Supabase wysyła ten sam e-mail dla magic linka i OTP; to, czy w mailu jest kod, zależy od szablonu: Authentication → Email Templates → „Magic Link” musi zawierać `{{ .Token }}`. ❔ Zweryfikuj w dokumentacji Supabase i podaj Maćkowi dokładną instrukcję (Maciek zmienia szablon sam). Sprawdź, czy długość kodu w Supabase (Auth → Providers → Email → OTP length) zgadza się z tym, czego oczekuje `EmailOTPSheet` (6 cyfr). | 🟡 |
+| T5 | **„email rate limit exceeded”:** wbudowany serwer e-mail Supabase ma bardzo niski limit (kilka wiadomości na godzinę) i służy tylko do prób. Rozwiązanie bez płatnego planu Supabase: własny SMTP (np. darmowy plan Resend lub Brevo) w Authentication → SMTP Settings, potem można podnieść limit w Authentication → Rate Limits. Przygotuj krótką instrukcję dla Maćka; **decyzja o dostawcy należy do Maćka**. Do tego czasu testy logowania rób z odstępami. | 🟡 |
+
+### Kolejność
+1. T1 + T2 jako **nowy plik** `supabase/migrations/20261016_02_author_and_cooldown.sql` (+ `_rollback.sql`, + `_tests.sql`), uruchamiany **przed** Krokami 3/4. Popraw też `20261015_04_profiles.sql` (T2) i dopisz trigger autora do `20261015_03_rls_shared_decks.sql` — tak, by pliki 03/04 nie nadpisały poprawek z 02 (te same nazwy funkcji triggerów!). Wypisz w raporcie, która funkcja/trigger jest definiowana w którym pliku.
+2. T3 w Swift; build macOS + iOS + testy.
+3. Maciek: T4 (szablon), T5 (SMTP — po decyzji).
+4. Powtórka checklisty: kroki 2, 3, 6 i 8.
+
+### Raport — Runda 4
+| Zadanie | Status | Commit | Dowód / uwagi | Pytania do Maćka |
+|---|---|---|---|---|
+| T1 (autor po stronie serwera) | | | | |
+| T2 (cooldown pierwszego nicku) | | | | |
+| T3 (blokada po logowaniu z Ustawień) | | | | |
+| T4 (instrukcja OTP) | | | | |
+| T5 (instrukcja SMTP) | | | | |
