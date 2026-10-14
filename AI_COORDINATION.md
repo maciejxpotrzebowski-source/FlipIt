@@ -349,3 +349,4 @@ Następnie zainstaluj najnowszą wersję aplikacji i przetestuj poniższe kroki:
 **Zgoda nadzorcy:** Maciek może uruchomić `20261015_01_rpc.sql`, a potem zainstalować aplikację i przejść checklistę testów ręcznych. **Kroki 3 i 4 — dopiero po pozytywnej checkliście** i osobnej akceptacji.
 
 **Do backlogu (nie blokuje):** `total_users_reported` rośnie o 1 przy *każdym* raporcie, a nie raz na użytkownika — nazwa sugeruje liczbę użytkowników, a liczy sesje. Do decyzji przed publikacją, czy to poprawić, czy przemianować.
+- ✔ **14.10.2026:** Maciek uruchomił `20261015_01_rpc.sql` w SQL Editorze → `Success. No rows returned`. Następnie: instalacja aplikacji + checklista ręczna.
