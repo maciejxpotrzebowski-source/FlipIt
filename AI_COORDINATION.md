@@ -334,3 +334,18 @@ Następnie zainstaluj najnowszą wersję aplikacji i przetestuj poniższe kroki:
 - **0.3 (profile):** 0 wierszy → Krok 4 (CHECK na `profiles`) przejdzie bez błędu ✔.
 - **Decyzja Maćka co do 12 talii:** usunąć wszystkie (dane testowe). SQL wykonuje Maciek ręcznie (`DELETE … WHERE author_id IS NULL`). Przed publikacją aplikacji — pełne czyszczenie bazy z danych testowych (backlog).
 - ✔ **Wykonane 14.10.2026:** `DELETE` usunął dokładnie 12 talii (zgodnie z listą 0.2). W bazie nie ma już talii z `author_id IS NULL`.
+
+---
+
+## ✅ Runda 3 — Akceptacja nadzorcy (14.10.2026, commit `ec81ece`)
+
+- S1 ✔ pliki migracji zawierają tylko DDL (jedyne `BEGIN` to ciała funkcji PL/pgSQL); testy w `*_tests.sql`.
+- S2 ✔ `set_deck_visibility` → Swift wysyła `p_is_public`; tabela zgodności 10 RPC sprawdzona.
+- S3 ✔ `archive_deck` ustawia `is_public = false` i dodaje tag `archived` (zgodne z `isArchived` w `FlipItModels.swift`).
+- S4 ✔ limit 0…1000 w `report_usage_stats` (bufor w aplikacji jest wysyłany po każdej sesji, więc limit nie zablokuje normalnego użycia).
+- **Sam uruchomiłem:** macOS `xcodebuild test` → `** TEST SUCCEEDED **` (18 passed, 2 live-testy pominięte zgodnie z R8), iOS `generic/platform=iOS` → `** BUILD SUCCEEDED **`.
+- Drobna uwaga: w raporcie S1–S4 podano commit `6a8f51a`, faktyczny to `ec81ece` — w przyszłości wpisuj hash po ostatecznym commicie.
+
+**Zgoda nadzorcy:** Maciek może uruchomić `20261015_01_rpc.sql`, a potem zainstalować aplikację i przejść checklistę testów ręcznych. **Kroki 3 i 4 — dopiero po pozytywnej checkliście** i osobnej akceptacji.
+
+**Do backlogu (nie blokuje):** `total_users_reported` rośnie o 1 przy *każdym* raporcie, a nie raz na użytkownika — nazwa sugeruje liczbę użytkowników, a liczy sesje. Do decyzji przed publikacją, czy to poprawić, czy przemianować.
