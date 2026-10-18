@@ -1,15 +1,55 @@
-# 🤝 FlipIt — Koordynacja AI (nadzorca ↔ wykonawca)
+# 🤝 FlipIt — Koordynacja AI
 
-> **Stały kanał komunikacji** między asystentami AI pracującymi nad FlipIt. Plik żyje dłużej niż jedna sesja — dopisuj, nie nadpisuj historii.
-> **Role:** Claude Code — **nadzorca** (review, weryfikacja, akceptacja; nie zmienia kodu). Gemini — **wykonawca** (kod, SQL, commity). Maciek — **właściciel** (decyzje, panel Supabase, Google AI Studio, konto Apple).
-> Rozpoczęto: 14.10.2026 · Pierwsza runda oparta na handoffie Gemini (pytania/odpowiedzi — streszczone niżej w „Kontekst z handoffu”) + weryfikacji repo, gita i buildu.
+> **Stały kanał komunikacji** dla wszystkich, którzy pracują nad FlipIt. Dopisuj, nie nadpisuj historii.
+> **Role (od 18.10.2026):** Maciek — **właściciel**, wydaje polecenia bezpośrednio Gemini i podejmuje decyzje (panel Supabase, Google AI Studio, konto Apple, uruchamianie SQL). Gemini — **wykonawca** (kod, pliki SQL, commity), działa według [`GEMINI.md`](GEMINI.md). Claude Code — **recenzent na żądanie** Maćka (review przed wdrożeniem SQL / instalacją; nie zmienia kodu).
 >
 > **Jak korzystać z pliku:**
-> - Nowe zadania nadzorca dopisuje jako kolejną sekcję „Runda N” lub „AKTUALIZACJA <data>”.
-> - Wykonawca raportuje w tabeli „Raport” na dole (lub w nowej tabeli dla nowej rundy).
-> - Pytania do Maćka — w kolumnie „Pytania do Maćka”; pytania między AI — w sekcji „Otwarte pytania”.
->
-> **Zasady współpracy:**
+> - **Na początku sesji czytaj tylko „📌 Stan bieżący” poniżej** — to aktualny obraz projektu. Reszta pliku to historia (rundy review 14.10.2026).
+> - Po każdym zadaniu wykonawca dopisuje wiersz do **„📒 Dziennik zadań”** na końcu pliku i aktualizuje „📌 Stan bieżący”.
+> - Uwagi recenzenta pojawiają się jako kolejne sekcje „Runda N”.
+
+---
+
+## 📌 Stan bieżący (aktualizuj przy każdej zmianie)
+
+_Ostatnia aktualizacja: 18.10.2026 (Claude Code)._
+
+### Baza Supabase (projekt `bnrsqcqlmhuvazrjlbcl`)
+| Plik | Status |
+|---|---|
+| `supabase/schema_live.sql` | Zrzut produkcji z 14.10.2026 (przed migracjami) |
+| `20261015_00_diagnostics.sql` | ✔ uruchomiony 14.10 (wyniki w Rundzie 3); 12 anonimowych talii testowych usunięto |
+| `20261015_01_rpc.sql` | ✔ **wdrożony** 14.10 |
+| `20261015_03_rls_shared_decks.sql` | ⛔ **NIE wdrażać** — wymaga poprawek T1 (autor po stronie serwera); w produkcji nadal działają otwarte polityki RLS (P1/P2) |
+| `20261015_04_profiles.sql` | ⛔ **NIE wdrażać** — wymaga poprawki T2 (cooldown pierwszego nicku) |
+
+### Otwarte zadania (Runda 4 — szczegóły niżej w pliku)
+- **T1 🔴** Autor talii ustalany przez serwer (usunąć pole „Display name”, przestać wysyłać `"Author"` przy aktualizacji, pokazać autora na liście).
+- **T2 🟠** Pierwsze ustawienie nicku nie może uruchamiać 30-dniowego cooldownu.
+- **T3 🟠** Aplikacja blokuje się po logowaniu magic linkiem z poziomu Ustawień.
+- **T4 🟡** Kody OTP w mailu (szablon Supabase) — instrukcja dla Maćka.
+- **T5 🟡** Limit maili Supabase — instrukcja SMTP dla Maćka (decyzja o dostawcy: Maciek).
+- Po T1–T3: powtórka checklisty ręcznej, kroki 2, 3, 6, 8 → dopiero potem review i wdrożenie kroków 03/04.
+
+### Decyzje Maćka (obowiązujące)
+- Brak lokalnego limitu generowań AI; limit per użytkownik przez Edge Function → backlog przed udostępnieniem aplikacji innym.
+- Sign in with Apple wyłączony (`AuthManager.isAppleSignInEnabled = false`) do czasu płatnego konta Apple.
+- Przed publikacją aplikacji: pełne czyszczenie bazy z danych testowych.
+- Push na `origin/main` dozwolony po spełnieniu Definition of Done (`GEMINI.md` §5).
+
+### Backlog
+- Proxy Gemini przez Supabase Edge Function (klucz poza aplikacją + limit per użytkownik).
+- `total_users_reported` liczy raporty/sesje, nie użytkowników — poprawić lub przemianować.
+- Ochrona liczników przed spamem (`deck_download_events` z unikalnością per użytkownik).
+- Migracja z `generative-ai-swift` (deprecated) na REST `URLSession`.
+- StoreKit 2 dla FlipIt Pro.
+- Rozważyć przeniesienie repo poza OneDrive (synchronizacja tylko przez GitHub).
+
+---
+
+## 🗄️ Historia — rundy review z 14.10.2026
+
+> **Zasady współpracy (historyczne, zastąpione przez `GEMINI.md`):**
 > - Realizuj etapy **po kolei**. Po każdym etapie: commit + krótki wpis w sekcji „Raport” na dole tego pliku.
 > - Nie oznaczaj zadania jako ukończone bez **dowodu** (output buildu/testu, hash commita). Zdania typu „kod nie ma błędów” bez uruchomionego buildu nie są akceptowane.
 > - Trzymaj się `GEMINI.md` (lokalizacja en/pl) i `FlipIt/DESIGN_GUIDELINES.md`.
@@ -391,3 +431,11 @@ Następnie zainstaluj najnowszą wersję aplikacji i przetestuj poniższe kroki:
 | T3 (blokada po logowaniu z Ustawień) | | | | |
 | T4 (instrukcja OTP) | | | | |
 | T5 (instrukcja SMTP) | | | | |
+
+---
+
+## 📒 Dziennik zadań (wykonawca dopisuje wiersz po każdym zadaniu)
+
+| Data | Polecenie Maćka (skrót) | Co zrobiono | Commit | Dowód (build/testy) | Do zrobienia przez Maćka |
+|---|---|---|---|---|---|
+| 18.10.2026 | Dokumentacja pod bezpośrednie polecenia dla Gemini | Claude Code: nowy `GEMINI.md` (zasady projektu), `.agents/rules/project.md`, sekcja „📌 Stan bieżący”, aktualizacja `PROJECT_CONTEXT.md` | (ten commit) | n/d (tylko dokumentacja) | Wydawać polecenia Gemini bezpośrednio |

@@ -2,8 +2,9 @@
 
 > **Dokument ciągłości dla asystenta AI i programisty.**  
 > Zapisany w katalogu głównym projektu: `PROJECT_CONTEXT.md`  
-> Data ostatniej aktualizacji: 14.10.2026  
-> Stan buildu i testów: **Kompilacja macOS i iOS powiodła się (`** BUILD SUCCEEDED **`); 20/20 testów jednostkowych zdanych pomyślnie (`** TEST SUCCEEDED **`)**.
+> Data ostatniej aktualizacji: 18.10.2026  
+> Stan buildu i testów (zweryfikowany 14.10.2026, commit `ec81ece`): macOS i iOS `** BUILD SUCCEEDED **`; testy jednostkowe `** TEST SUCCEEDED **` — 18 passed, 2 testy live (prawdziwe API) pominięte, opt-in przez `FLIPIT_LIVE_TESTS=1`.  
+> **Zasady pracy dla AI:** [`GEMINI.md`](GEMINI.md). **Aktualny stan i otwarte zadania:** sekcja „📌 Stan bieżący” w [`AI_COORDINATION.md`](AI_COORDINATION.md).
 
 ---
 
@@ -46,7 +47,7 @@ Kluczowe wyróżniki aplikacji:
   ```bash
   xcodebuild test -scheme FlipIt -only-testing:FlipItTests -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO
   ```
-  *(Uwaga: uruchamiamy `FlipItTests`. Suite zawiera 20 testów jednostkowych badających Leitnera, algorytmy adaptacyjne, telemetrię, parsowanie CSV, 5-kategorialny diff synchronizacji talii oraz rzeczywiste generowanie fiszek przez Gemini).*
+  *(Uwaga: uruchamiamy `FlipItTests`. Suite bada Leitnera, algorytmy adaptacyjne, telemetrię, parsowanie CSV i 5-kategorialny diff synchronizacji talii. Testy łączące się z prawdziwym Gemini API (`testAPIKeyManager`, `testGeminiServiceGeneration`) uruchamiają się tylko z `FLIPIT_LIVE_TESTS=1`).*
 - **Build iOS (`generic/platform=iOS`):**
   ```bash
   xcodebuild -scheme FlipIt -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO build
@@ -62,12 +63,14 @@ Kluczowe wyróżniki aplikacji:
 | **Prywatne talie i fiszki** | 📱 Tylko lokalnie (App Group) | Twoje prywatne talie NIGDY nie są wysyłane do Supabase ani widoczne dla nikogo. |
 | **Postępy w nauce (Leitner)** | 📱 Tylko lokalnie (App Group) | Stan pudełek (0..4), serie (`streak`), terminy powtórek (`nextReviewDate`) oraz liczniki błędów/sukcesów są lokalne. |
 | **Telemetria uczenia** | 📱 Tylko lokalnie (`study_telemetry.json`) | Ściśle anonimowe metryki matematyczne (czasy reakcji, morale, wyzwania). Nigdy nie zapisuje treści fiszek. |
-| **Konto użytkownika** | ☁️ Supabase Auth | Identyfikator `auth.uid()`, email (OTP) lub token Google OAuth. |
+| **Konto użytkownika** | ☁️ Supabase Auth | Identyfikator `auth.uid()`, email (obecnie magic link; kody OTP po zmianie szablonu maila — zadanie T4) lub Google OAuth. |
 | **Profil publiczny** | ☁️ Supabase `profiles` | Unikalny nick `@username` (3–20 znaków: `^[a-zA-Z0-9_]{3,20}$`). Zmiana nicku raz na 30 dni; 60 dni kwarantanny po zmianie/usunięciu konta. |
 | **Talie w Community** | ☁️ Supabase `shared_decks` | Wyłącznie talie **jawnie opublikowane** przez użytkownika. Zawierają treść fiszek, etykiety, języki, CEFR level, tagi, 8-znakowy `share_code`, `author_id` i `author_name`. |
 | **Liczniki statystyk** | ☁️ Supabase `shared_decks` | Łączna liczba pobrań (`downloads_count`) oraz zgłoszone powtórki (`total_reviews_reported`). |
 
-### Bezpieczeństwo i RLS (Migracja `20261015_security_fixes.sql`)
+### Bezpieczeństwo i RLS (migracje `supabase/migrations/20261015_*`)
+> ⚠️ **Stan wdrożenia (18.10.2026):** wdrożony jest tylko `20261015_01_rpc.sql` (funkcje RPC). Pliki `03_rls_shared_decks` i `04_profiles` (punkty 2 poniżej i ochrona nicku) **nie są jeszcze wdrożone** — w produkcji nadal działają otwarte polityki RLS. Aktualny status: „📌 Stan bieżący” w `AI_COORDINATION.md`.
+
 1. **Brak bezpośrednich modyfikacji klientem:** Operacje usuwania (`delete_deck`), zdejmowania z rynku (`unpublish_deck`), zmiany widoczności (`set_deck_visibility`) i raportowania statystyk (`report_usage_stats`) są realizowane wyłącznie przez dedykowane funkcje PostgreSQL RPC z walidacją `auth.uid()`.
 2. **Zaostrzone RLS:** Tylko zalogowany autor (`author_id = auth.uid()`) może wstawiać talię z własnym ID. Liczniki i flagi oficjalne są chronione triggerami `BEFORE INSERT` / `BEFORE UPDATE`.
 3. **Prawdziwe usuwanie konta:** RPC `delete_my_account()` usuwa użytkownika z `auth.users`, a kaskada usuwa profil. Opublikowane talie zachowują się jako publiczne z `author_id = NULL` (`ON DELETE SET NULL`).
@@ -165,8 +168,9 @@ FlipIt/
 │   ├── Auth/
 │   │   ├── AuthPromptSheet.swift   # Wybór metody logowania (Google, Email OTP, warunkowe Apple)
 │   │   ├── EmailOTPSheet.swift     # Logowanie kodem 6-cyfrowym na e-mail
-│   │   ├── SetUsernameSheet.swift  # Nadawanie unikalnego nicku przy rejestracji
-│   │   └── ChangeUsernameSheet.swift # Zmiana nicku (30-dniowy cooldown, 60 dni kwarantanny)
+│   │   ├── UsernameSetupSheet.swift # Nadawanie unikalnego nicku przy rejestracji
+│   │   ├── ChangeUsernameSheet.swift # Zmiana nicku (30-dniowy cooldown, 60 dni kwarantanny)
+│   │   └── UserProfileSection.swift # Sekcja konta w Ustawieniach (nick, wylogowanie, usunięcie konta)
 │   ├── Decks/
 │   │   ├── HomeView.swift          # Główny pulpit z listą talii i postępami
 │   │   ├── DeckDetailView.swift    # Karty w talii, wyszukiwanie, opcje nauki, zarządzanie
@@ -182,6 +186,8 @@ FlipIt/
 │   │   ├── DeckMarketView.swift    # Giełda talii (Oficjalne / Społeczność / Szukaj po kodzie / Moje talie)
 │   │   ├── PublishDeckSheet.swift  # Publikacja talii (Public/Private, generowanie kodu XXXX-XXXX)
 │   │   ├── DeckSyncSheet.swift     # 3-stronna synchronizacja aktualizacji od autora
+│   │   ├── DeckMarketRowView.swift # Wiersz talii na liście giełdy
+│   │   ├── MyCommunityDeckRowView.swift # Wiersz własnej opublikowanej talii
 │   │   └── CommunityDeckPreviewSheet.swift # Podgląd talii przed pobraniem
 │   ├── AI/
 │   │   └── AIGenerateView.swift    # Generowanie kart przez Gemini z paywallem Pro
@@ -190,22 +196,23 @@ FlipIt/
 │   ├── Settings/
 │   │   └── SettingsView.swift      # Ustawienia języków, modelu AI, konta i telemetrii
 │   └── Components/
+│       ├── MarketBadgeView.swift   # Plakietki talii giełdowych
 │       └── SpeakerButton.swift     # Synteza mowy (AVSpeechSynthesizer)
 ├── FlipItWidget/
 │   └── FlipItWidget.swift          # Widgety iOS 17 (Study & Add, FlipIt Minimal) z Leitnerem
 ├── FlipItTests/
-│   └── FlipItTests.swift           # 20 testów jednostkowych (Leitner, Telemetria, Parsowanie, Sync, Gemini API)
+│   └── FlipItTests.swift           # Testy jednostkowe (Leitner, Telemetria, Parsowanie, Sync; Gemini API opt-in)
 ├── supabase/
-│   ├── schema_live.sql             # Rzeczywisty schemat wyeksportowany z bazy Supabase
-│   └── migrations/
-│       └── 20261015_security_fixes.sql # Idempotentna migracja zabezpieczająca RLS i RPC (4 kroki + testy + rollback)
-├── en.lproj/Localizable.strings    # Tłumaczenia angielskie (557 identycznych kluczy)
-└── pl.lproj/Localizable.strings    # Tłumaczenia polskie (557 identycznych kluczy)
+│   ├── schema_live.sql             # Zrzut schematu produkcji z 14.10.2026 (przed migracjami)
+│   └── migrations/                 # 20261015_00_diagnostics, _01_rpc, _03_rls_shared_decks, _04_profiles
+│                                   # (+ _rollback.sql i _tests.sql dla każdego kroku; status wdrożenia: AI_COORDINATION.md)
+├── en.lproj/Localizable.strings    # Tłumaczenia angielskie
+└── pl.lproj/Localizable.strings    # Tłumaczenia polskie (te same klucze co en)
 ```
 
 ---
 
-## 7. 🌐 Zasady Lokalizacji (GEMINI.md)
+## 7. 🌐 Zasady Lokalizacji (pełna wersja: `GEMINI.md` §4)
 
 1. Każdy widoczny dla użytkownika tekst **musi** znajdować się w obu plikach:
    - `FlipIt/en.lproj/Localizable.strings`
@@ -220,6 +227,8 @@ FlipIt/
 ---
 
 ## 8. ⚠️ Znane Ograniczenia i Backlog
+
+> Aktualna lista otwartych błędów (np. autor talii, cooldown pierwszego nicku, blokada po logowaniu z Ustawień) jest w „📌 Stan bieżący” w `AI_COORDINATION.md`.
 
 1. **Sign in with Apple:** Wymaga konta w płatnym Apple Developer Program. Kod jest w pełni zaimplementowany w `AuthManager.swift`, lecz przycisk w `AuthPromptSheet.swift` jest wyłączony flagą `isAppleSignInEnabled = false`.
 2. **Klucz Gemini w Info.plist:** Na etapie deweloperskim klucz API kompilowany jest z `Config.xcconfig`. W wersji produkcyjnej zalecane jest pośredniczenie przez Supabase Edge Function.
