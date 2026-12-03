@@ -23,3 +23,10 @@ FlipIt/Config.xcconfig
 # Assets / Notes
 LOGO.xlsx
 
+
+# system agentów (.workflow)
+.workflow/private/
+.claude/settings.local.json
+.env
+.env.*
+!.env.example
