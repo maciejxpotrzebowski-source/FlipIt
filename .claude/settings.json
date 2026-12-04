@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(plutil -lint:*)",
+      "Bash(xcodebuild -scheme FlipIt:*)",
+      "Bash(xcodebuild test -scheme FlipIt:*)",
+      "Bash(xcodebuild -list:*)"
+    ],
+    "deny": [
+      "Read(./FlipIt/Config.xcconfig)"
+    ]
+  }
+}
