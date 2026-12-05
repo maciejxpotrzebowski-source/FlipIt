@@ -4,7 +4,7 @@
 > Zapisany w katalogu głównym projektu: `PROJECT_CONTEXT.md`  
 > Data ostatniej aktualizacji: 18.10.2026  
 > Stan buildu i testów (zweryfikowany 14.10.2026, commit `ec81ece`): macOS i iOS `** BUILD SUCCEEDED **`; testy jednostkowe `** TEST SUCCEEDED **` — 18 passed, 2 testy live (prawdziwe API) pominięte, opt-in przez `FLIPIT_LIVE_TESTS=1`.  
-> **Zasady pracy dla AI:** [`GEMINI.md`](GEMINI.md). **Aktualny stan i otwarte zadania:** sekcja „📌 Stan bieżący” w [`AI_COORDINATION.md`](AI_COORDINATION.md).
+> **Zasady pracy dla AI:** [`CLAUDE.md`](CLAUDE.md). **Aktualny stan i otwarte zadania:** `.workflow/private/backlog.md` (prywatny, poza gitem).
 
 ---
 
@@ -69,7 +69,7 @@ Kluczowe wyróżniki aplikacji:
 | **Liczniki statystyk** | ☁️ Supabase `shared_decks` | Łączna liczba pobrań (`downloads_count`) oraz zgłoszone powtórki (`total_reviews_reported`). |
 
 ### Bezpieczeństwo i RLS (migracje `supabase/migrations/20261015_*`)
-> ⚠️ **Stan wdrożenia (18.10.2026):** wdrożony jest tylko `20261015_01_rpc.sql` (funkcje RPC). Pliki `03_rls_shared_decks` i `04_profiles` (punkty 2 poniżej i ochrona nicku) **nie są jeszcze wdrożone** — w produkcji nadal działają otwarte polityki RLS. Aktualny status: „📌 Stan bieżący” w `AI_COORDINATION.md`.
+> Stan wdrożenia migracji: `.workflow/private/backlog.md` (prywatny).
 
 1. **Brak bezpośrednich modyfikacji klientem:** Operacje usuwania (`delete_deck`), zdejmowania z rynku (`unpublish_deck`), zmiany widoczności (`set_deck_visibility`) i raportowania statystyk (`report_usage_stats`) są realizowane wyłącznie przez dedykowane funkcje PostgreSQL RPC z walidacją `auth.uid()`.
 2. **Zaostrzone RLS:** Tylko zalogowany autor (`author_id = auth.uid()`) może wstawiać talię z własnym ID. Liczniki i flagi oficjalne są chronione triggerami `BEFORE INSERT` / `BEFORE UPDATE`.
@@ -205,14 +205,14 @@ FlipIt/
 ├── supabase/
 │   ├── schema_live.sql             # Zrzut schematu produkcji z 14.10.2026 (przed migracjami)
 │   └── migrations/                 # 20261015_00_diagnostics, _01_rpc, _03_rls_shared_decks, _04_profiles
-│                                   # (+ _rollback.sql i _tests.sql dla każdego kroku; status wdrożenia: AI_COORDINATION.md)
+│                                   # (+ _rollback.sql i _tests.sql dla każdego kroku; status wdrożenia: .workflow/private/backlog.md)
 ├── en.lproj/Localizable.strings    # Tłumaczenia angielskie
 └── pl.lproj/Localizable.strings    # Tłumaczenia polskie (te same klucze co en)
 ```
 
 ---
 
-## 7. 🌐 Zasady Lokalizacji (pełna wersja: `GEMINI.md` §4)
+## 7. 🌐 Zasady Lokalizacji (pełna wersja: `CLAUDE.md`, Zasady projektu → Lokalizacja)
 
 1. Każdy widoczny dla użytkownika tekst **musi** znajdować się w obu plikach:
    - `FlipIt/en.lproj/Localizable.strings`
@@ -228,7 +228,7 @@ FlipIt/
 
 ## 8. ⚠️ Znane Ograniczenia i Backlog
 
-> Aktualna lista otwartych błędów (np. autor talii, cooldown pierwszego nicku, blokada po logowaniu z Ustawień) jest w „📌 Stan bieżący” w `AI_COORDINATION.md`.
+> Aktualna lista otwartych błędów jest w `.workflow/private/backlog.md` (prywatny).
 
 1. **Sign in with Apple:** Wymaga konta w płatnym Apple Developer Program. Kod jest w pełni zaimplementowany w `AuthManager.swift`, lecz przycisk w `AuthPromptSheet.swift` jest wyłączony flagą `isAppleSignInEnabled = false`.
 2. **Klucz Gemini w Info.plist:** Na etapie deweloperskim klucz API kompilowany jest z `Config.xcconfig`. W wersji produkcyjnej zalecane jest pośredniczenie przez Supabase Edge Function.
